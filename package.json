@@ -1,0 +1,35 @@
+{
+  "name": "lesion-lab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests",
+    "data": "bun scripts/download.ts",
+    "brain": "uv run --no-project --with nilearn python scripts/brain.py",
+    "train": "bun scripts/train.ts",
+    "experiment": "bun scripts/experiment.ts",
+    "e2e": "node tests/e2e.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/gabarito": "^6.0.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
