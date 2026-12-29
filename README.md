@@ -2,7 +2,7 @@
 
 **What happens when an AI has a stroke?**
 
-Lesion Lab is a guided experiment that runs in your browser. You write a number, and Pip, a small AI, reads it. Then you damage the part of its brain that handles your number, watch it misread your own handwriting, and choose how it practises until it can read it again.
+Lesion Lab is a browser game with four short levels. You write a number, and Pip, a small AI, reads it. Then you strike the part of its brain that handles your number, watch it misread your own handwriting, and choose how it practises until it can read it again. Every answer Pip gives comes from a real neural network running on your device.
 
 [What we found](#-what-we-found) | [Try it](#-try-it) | [How it works](#-how-it-works) | [Limits](#%EF%B8%8F-limits)
 
@@ -41,17 +41,16 @@ bun install
 bun run dev
 ```
 
-Each step has one clear thing to do:
+Each level has one thing to do and one star to win:
 
-| Step | What you do |
+| Level | What you do |
 |---|---|
-| ✍️ **Write** | Write a number and see which brain area reads it |
-| ⚡ **Damage** | Give that area a stroke. Pip misreads your number |
-| 🤔 **Compare** | Guess what happens if the same damage is spread out |
-| 🏋️ **Recover** | Choose a practice plan, then try the other one |
-| 📊 **Results** | See what you measured, next to what is known about real brains |
+| ✍️ **Teach** | Write a number and see which brain cells read it |
+| ⚡ **Strike** | Find those cells again from memory and hit them, within three shots |
+| 🤔 **Guess** | Will Pip still read your number if the same damage is spread out? |
+| 🏋️ **Heal** | Choose what Pip practises. The star needs your number back and the others kept |
 
-After that you can play freely, with any strokes and any numbers. The 3D brain sits inside Pip's glass head, and its face shows what is going on. Pip can also speak its lines. The voice is off until you turn it on, and it only uses voices on your device.
+The last page shows what you measured, next to what is known about real brains. After that you can play freely, with any strokes and any numbers. Sound is off until you turn it on. Pip then speaks its lines, using only voices on your device.
 
 ## 🧩 How it works
 
@@ -70,7 +69,8 @@ Nobody told the network where to put each digit. The patches formed during train
 - The network, its training and the lesions are plain TypeScript in `src/engine`, with no machine learning library. The browser, the training script and the tests all run the same code.
 - Shape: 784 pixels, 128 early neurons, a 20 x 20 sheet, 10 digits.
 - The "ordinary" network keeps the excitatory rule but drops the first two pressures.
-- The brain is drawn with three.js. Its colours are the network's real state, blended from the 400 neurons onto the cortex by `scripts/brain.py`.
+- The brain is a flat side view of a real human template. Each of its 400 dots is one neuron, in the colour of the digit it responds to most. `scripts/brain.py` places them, and `src/brain/layout.ts` spreads them so each can be seen and hit.
+- Pip, the storm cloud and the other drawings are SVG, animated with CSS. They stay still if your device asks for less motion.
 - Practice runs in a web worker, so the animation stays smooth.
 - There is no server, account, API key or tracking.
 
@@ -89,8 +89,7 @@ Check the code:
 
 ```bash
 bun run test
-bun run build && bun run preview --port 4319 --strictPort   # then, in another terminal:
-bun run e2e                                                 # needs Google Chrome and Node 24
+bun run build && bun run e2e   # plays the game; needs Google Chrome and Node 24
 ```
 </details>
 
