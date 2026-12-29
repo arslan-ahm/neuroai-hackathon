@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PIXELS, cloneNet, mainPatches, readout, score, sheetActivity, unpackNet, type Net, type Score } from "./engine/net";
+import { cloneNet, readout, score, type Net, type Score } from "./engine/net";
 import type { PracticeJob, PracticeUpdate } from "./engine/practice.worker";
-import { damaged, evaluate, imageSet, intact, lostDigits, scatter, strokeCells, tuning, type ImageSet, type Tuning } from "./engine/lab";
+import type { Start, StartMessage } from "./engine/start.worker";
+import { damaged, intact, lostDigits, scatter, strokeCells, type ImageSet, type Tuning } from "./engine/lab";
 
 export type Plan = "mixed" | "lost";
 export interface Point { images: number; lost: number; rest: number }
@@ -9,25 +10,14 @@ export interface Strike { centre: number; at: number }
 export const SESSION = 6000; // practice images
 const SESSION_MS = 9000;
 
-interface Lab { healthyNet: Net; test: ImageSet; practice: ImageSet; healthy: Score; hubs: number[]; healthyTuning: Tuning }
-
-async function fetchBytes(path: string): Promise<ArrayBuffer> {
-  const res = await fetch(`${import.meta.env.BASE_URL}model/${path}.bin`);
-  if (!res.ok) throw new Error(`Could not load ${path} (HTTP ${res.status})`);
-  return res.arrayBuffer();
-}
-const openPack = (net: Net, buf: ArrayBuffer): ImageSet => {
-  const bytes = new Uint8Array(buf), count = bytes.length / (PIXELS + 1);
-  if (!Number.isInteger(count)) throw new Error("An image file is incomplete");
-  return imageSet(net, Float32Array.from(bytes.subarray(count), (v) => v / 255), bytes.slice(0, count));
-};
 const average = (s: Score, keep: (k: number) => boolean) => {
   const v = s.perDigit.filter((_, k) => keep(k));
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
 };
 
 export function useLab() {
-  const [lab, setLab] = useState<Lab | null>(null);
+  const [lab, setLab] = useState<Start | null>(null);
+  const [practice, setPractice] = useState<ImageSet | null>(null); // arrives a little later
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const net = useRef<Net>(null!);
@@ -44,19 +34,19 @@ export function useLab() {
   const [netVersion, setNetVersion] = useState(0);
 
   useEffect(() => {
-    let live = true;
     setError(null);
-    Promise.all(["net", "test", "practice"].map(fetchBytes)).then(([n, t, p]) => {
-      if (!live) return;
-      const healthyNet = unpackNet(new Float32Array(n));
-      const test = openPack(healthyNet, t), practice = openPack(healthyNet, p);
-      net.current = cloneNet(healthyNet);
-      sheet.current = sheetActivity(healthyNet, test.early, test.labels.length);
-      const healthy = evaluate(healthyNet, test, intact()), healthyTuning = tuning(sheet.current, test.labels);
-      setNow(healthy); setTuned(healthyTuning);
-      setLab({ healthyNet, test, practice, healthy, healthyTuning, hubs: mainPatches(healthyNet, intact()) });
-    }).catch((e: Error) => live && setError(e.message));
-    return () => { live = false; };
+    const worker = new Worker(new URL("./engine/start.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }: MessageEvent<StartMessage>) => {
+      if ("error" in data) setError(data.error);
+      else if ("practice" in data) { setPractice(data.practice); worker.terminate(); }
+      else {
+        net.current = cloneNet(data.start.healthyNet); sheet.current = data.start.healthySheet;
+        setNow(data.start.healthy); setTuned(data.start.healthyTuning); setLab(data.start);
+      }
+    };
+    worker.onerror = (e) => setError(e.message || "Pip's brain did not start");
+    worker.postMessage(new URL(`${import.meta.env.BASE_URL}model/`, document.baseURI).href);
+    return () => worker.terminate();
   }, [attempt]);
 
   /** Show a new pattern of damage on the current network. */
@@ -72,7 +62,7 @@ export function useLab() {
   const restoreNet = useCallback(() => {
     if (!lab) return;
     net.current = cloneNet(lab.healthyNet);
-    sheet.current = sheetActivity(net.current, lab.test.early, lab.test.labels.length);
+    sheet.current = lab.healthySheet;
     setTuned(lab.healthyTuning); setNetVersion((v) => v + 1);
   }, [lab]);
 
@@ -103,7 +93,7 @@ export function useLab() {
   }, [alive, lost, damage, restoreNet]);
 
   useEffect(() => {
-    if (!running || !lab || !now) return;
+    if (!running || !lab || !now || !practice) return;
     const point = (images: number, s: Score): Point => ({ images, lost: average(s, (k) => lost.includes(k)), rest: average(s, (k) => !lost.includes(k)) });
     setHistory([point(0, now)]);
     const worker = new Worker(new URL("./engine/practice.worker.ts", import.meta.url), { type: "module" });
@@ -114,14 +104,14 @@ export function useLab() {
       if (data.done) setRunning(false);
     };
     worker.onerror = (e) => { setRunning(false); setError(e.message || "Practice stopped unexpectedly"); };
-    const job: PracticeJob = { net: net.current, practice: lab.practice, test: lab.test, alive, only: plan === "lost" ? lost : null, images: SESSION, ms: SESSION_MS };
+    const job: PracticeJob = { net: net.current, practice, test: lab.test, alive, only: plan === "lost" ? lost : null, images: SESSION, ms: SESSION_MS };
     worker.postMessage(job);
     return () => worker.terminate();
     // Practice restarts only when these change; the rest is read once at the start.
-  }, [running, plan, lab]);
+  }, [running, plan, lab, practice]);
 
   return {
-    lab, error, retry: () => setAttempt((a) => a + 1), net, netVersion, alive, now, tuned, lost, history, running, plan, strike,
+    lab, practice, error, retry: () => setAttempt((a) => a + 1), net, netVersion, alive, now, tuned, lost, history, running, plan, strike,
     scattered: stroke !== null, dead: damaged(alive), hit, toggleScatter, reset, practise,
     finished: !running && (history.at(-1)?.images ?? 0) >= SESSION, stop: () => setRunning(false),
   };

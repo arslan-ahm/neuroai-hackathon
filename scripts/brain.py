@@ -39,7 +39,7 @@ for side in ("left", "right"):
 v, f, s, uv = np.concatenate(verts), np.concatenate(faces), np.concatenate(folds), np.concatenate(sheet)
 v -= (v.max(0) + v.min(0)) / 2
 v /= abs(v).max()
-with open("public/model/brain.bin", "wb") as out:
+with open("data/brain.bin", "wb") as out:
     np.array([len(v), len(f)], "<u4").tofile(out)
     (v * 32767).round().astype("<i2").tofile(out)
     f.astype("<u2").tofile(out)

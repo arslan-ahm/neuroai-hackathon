@@ -20,11 +20,8 @@ const Outfit = ({ wear }: { wear: Wear }) => {
 };
 const Bandage = () => <g transform="rotate(-24 62 58)"><rect className="o-cream" x="32" y="47" width="62" height="21" rx="10.5" /><path className="b-dots" d="M57 53 V53.1 M57 62 V62.1 M68 53 V53.1 M68 62 V62.1" /></g>;
 
-/** Only voices on this device are used, so nothing Pip says is sent anywhere. */
-const deviceVoice = () => window.speechSynthesis?.getVoices().find((v) => v.localService && v.lang.startsWith("en"));
-
 /** The AI as a character. Its words and its face follow what the network really answers. */
-export function Pip({ mood, text, sound, wear }: { mood: Mood; text: string; sound: boolean; wear: Wear }) {
+export function Pip({ mood, text, wear }: { mood: Mood; text: string; wear: Wear }) {
   const el = useRef<SVGSVGElement>(null);
   const words = text.split(" ");
   // The eyes follow the pointer, and so the pen.
@@ -38,14 +35,6 @@ export function Pip({ mood, text, sound, wear }: { mood: Mood; text: string; sou
     addEventListener("pointermove", look, { passive: true });
     return () => removeEventListener("pointermove", look);
   }, []);
-  useEffect(() => {
-    const v = sound && deviceVoice();
-    if (!v) return;
-    const say = new SpeechSynthesisUtterance(text);
-    say.voice = v; say.lang = v.lang; say.pitch = 1.35; say.rate = 1.05;
-    speechSynthesis.speak(say);
-    return () => speechSynthesis.cancel();
-  }, [sound, text]);
 
   return (
     <div className={`pip ${mood}`}>

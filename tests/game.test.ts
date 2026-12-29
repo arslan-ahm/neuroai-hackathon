@@ -1,17 +1,18 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { PIXELS, SHEET, SIDE, mainPatches, unpackNet, type Net, type Score } from "../src/engine/net";
 import { evaluate, imageSet, intact, scatter, strokeCells, type ImageSet } from "../src/engine/lab";
-import { H, W, layOut, openBrain } from "../src/brain/layout";
+import { layOut } from "../scripts/layout";
+import flat from "../src/brain/flat.json";
 
 /** The files the site really ships, so a level can never become impossible to win. */
 const bytes = (name: string) => Bun.file(`public/model/${name}.bin`).arrayBuffer();
-let net: Net, set: ImageSet, healthy: Score, hubs: number[], at: [number, number][];
+const { at, w: W, h: H } = flat;
+let net: Net, set: ImageSet, healthy: Score, hubs: number[];
 beforeAll(async () => {
   net = unpackNet(new Float32Array(await bytes("net")));
   const pack = new Uint8Array(await bytes("test")), n = pack.length / (PIXELS + 1);
   set = imageSet(net, Float32Array.from(pack.subarray(n), (v) => v / 255), pack.slice(0, n));
   healthy = evaluate(net, set, intact()); hubs = mainPatches(net, intact());
-  at = layOut(openBrain(await bytes("brain"))).at;
 });
 const hit = (k: number) => { const alive = intact(); for (const i of strokeCells(alive, hubs[k], 4.5)) alive[i] = 0; return alive; };
 

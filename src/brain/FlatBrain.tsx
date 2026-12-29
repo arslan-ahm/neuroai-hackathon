@@ -1,25 +1,11 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { strokeCells, type Tuning } from "../engine/lab";
 import { COLOURS } from "../palette";
 import { Cloud } from "../Scenery";
 import type { Strike } from "../useLab";
-import { H, W, layOut, openBrain } from "./layout";
+import flat from "./flat.json"; // made by scripts/flat.ts
 
-interface Flat { at: [number, number][]; outline: string }
-let flat: Promise<Flat> | null = null;
-
-async function load(): Promise<Flat> {
-  const res = await fetch(`${import.meta.env.BASE_URL}model/brain.bin`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const { at, faces } = layOut(openBrain(await res.arrayBuffer()));
-  // Every triangle of the surface, filled with one colour, leaves the outline of the brain.
-  const c = document.createElement("canvas"); c.width = W * 2; c.height = H * 2;
-  const g = c.getContext("2d")!; g.scale(2, 2); g.lineWidth = 25; g.lineJoin = "round"; g.beginPath();
-  for (let q = 0; q < faces.length; q += 6) { g.moveTo(faces[q], faces[q + 1]); g.lineTo(faces[q + 2], faces[q + 3]); g.lineTo(faces[q + 4], faces[q + 5]); g.closePath(); }
-  g.stroke(); g.fill();
-  return { at, outline: `url(${c.toDataURL()})` };
-}
-export const loadFlat = () => (flat ??= load().catch((e) => { flat = null; throw e; }));
+const W = flat.w, H = flat.h, f = { at: flat.at as [number, number][] };
 
 /** When a sprinkled drop lands on this cell, in ms. */
 const lands = (i: number) => 260 + ((i * 53) % 700);
@@ -36,32 +22,26 @@ interface Props {
 
 /** Pip's brain: one dot for each real cell, in the colour of the number it reacts to most. */
 export const FlatBrain = memo(function FlatBrain({ tuned, alive, hubs, gone, strike, focus, labels, hint, storm, rain, busy, radius, onCell }: Props) {
-  const [f, setF] = useState<Flat | null>(null);
-  const [failed, setFailed] = useState(false);
   const [aim, setAim] = useState<number | null>(null);
-  const get = () => { setFailed(false); loadFlat().then(setF, () => setFailed(true)); };
-  useEffect(get, []);
   const aimed = useMemo(() => new Set(onCell && aim !== null ? strokeCells(alive, aim, radius) : []), [onCell, aim, alive, radius]);
 
   const cellAt = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * H;
     let best = 0, near = Infinity;
-    f!.at.forEach(([a, b], i) => { const d = Math.hypot(a - x, b - y); if (d < near) { near = d; best = i; } });
+    f.at.forEach(([a, b], i) => { const d = Math.hypot(a - x, b - y); if (d < near) { near = d; best = i; } });
     return near < 36 ? best : null;
   };
-  if (failed) return <div className="flat none"><p>Pip's brain did not load.</p><button onClick={get}>Try again</button></div>;
-  if (!f) return <div className="flat none" role="status">Loading Pip's brain</div>;
   const from = strike && f.at[strike.centre], hub = focus === null ? null : f.at[hubs[focus]], above = aim !== null ? f.at[aim][0] : from ? from[0] : W * 0.36;
   const far = (x: number, y: number, o: [number, number]) => Math.hypot(x - o[0], y - o[1]);
   return (
     <div className={`flat ${onCell ? "tap" : ""}`}>
-      <div className="outline" style={{ maskImage: f.outline, WebkitMaskImage: f.outline }} />
       <svg
         viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Pip's brain. Each dot is one artificial brain cell."
         onClick={(e) => { const c = onCell && cellAt(e); if (typeof c === "number") { setAim(null); onCell!(c); } }}
         onPointerMove={(e) => { if (onCell && e.pointerType === "mouse") { const c = cellAt(e); if (c !== aim) setAim(c); } }}
         onPointerLeave={() => setAim(null)}
       >
+        <path className="outline" d={flat.outline} />
         {f.at.map(([x, y], i) => {
           const d = tuned.digit[i], live = !!alive[i], bright = focus === null || focus === d;
           return <circle

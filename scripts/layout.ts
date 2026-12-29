@@ -1,4 +1,4 @@
-import { SHEET, SIDE } from "../engine/net";
+import { SHEET, SIDE } from "../src/engine/net";
 
 export const W = 460, H = 350;
 const GAP = 15.5; // space between neighbouring dots
