@@ -7,12 +7,43 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Lesion Lab</title>
+    <style>
+      /* The opening animation. It is here, and not in the app, so it shows before anything else has loaded. */
+      #boot { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 30px; background: #ffcb3d; color: #23202b; font: 750 1.5rem/1.2 "Gabarito Variable", system-ui, sans-serif; transition: opacity 320ms ease; }
+      [data-theme="dark"] #boot { background: #211c33; color: #fff3d1; }
+      #boot.done { opacity: 0; pointer-events: none; }
+      #boot div { position: relative; width: 170px; }
+      #boot svg { display: block; width: 100%; overflow: visible; transform-origin: 50% 100%; animation: breathe 1.5s ease-in-out infinite alternate; }
+      #boot b { position: absolute; left: 74%; top: -4%; font-size: 2rem; opacity: 0; animation: snore 2.7s linear infinite; }
+      #boot b + b { animation-delay: 0.9s; } #boot b + b + b { animation-delay: 1.8s; }
+      #boot p { margin: 0; } #boot ul { margin: 0; padding: 0; display: flex; gap: 9px; list-style: none; }
+      #boot li { width: 14px; height: 14px; border-radius: 50%; animation: cell 1.2s ease-in-out infinite; }
+      @keyframes breathe { from { transform: scale(1.03, 0.96); } to { transform: scale(0.98, 1.03); } }
+      @keyframes snore { from { opacity: 0; transform: scale(0.6); } 25% { opacity: 1; } to { opacity: 0; transform: translate(44px, -74px) scale(1.25); } }
+      @keyframes cell { 0%, 60%, 100% { transform: none; opacity: 0.35; } 30% { transform: translateY(-9px) scale(1.15); opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { #boot svg, #boot b, #boot li { animation: none; } #boot b + b, #boot b + b + b { display: none; } #boot b { opacity: 1; } }
+    </style>
     <script>
       document.documentElement.dataset.theme =
         localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     </script>
   </head>
   <body>
+    <div id="boot" role="status">
+      <div aria-hidden="true">
+        <svg viewBox="0 0 200 206">
+          <path d="M34 134 Q20 146 26 160 M166 134 Q180 146 174 160 M78 184 V196 M122 184 V196" fill="none" stroke="#3f8cff" stroke-width="11" stroke-linecap="round" />
+          <path d="M28 122 C28 64 58 32 100 32 C142 32 172 64 172 122 C172 168 144 188 100 188 C56 188 28 168 28 122Z" fill="#3f8cff" />
+          <path d="M40 72 C50 24 92 4 134 14 C166 22 184 46 186 78 C172 58 162 54 154 58 L160 72 Z" fill="#7d62f5" />
+          <rect x="32" y="62" width="136" height="17" rx="8.5" fill="#ffe08c" /><circle cx="186" cy="84" r="11" fill="#ffe08c" />
+          <path d="M54 108 Q70 122 86 108 M114 108 Q130 122 146 108" fill="none" stroke="#23202b" stroke-width="7" stroke-linecap="round" />
+          <ellipse cx="100" cy="146" rx="8" ry="7" fill="#23202b" />
+        </svg>
+        <b>z</b><b>z</b><b>z</b>
+      </div>
+      <p>Waking Pip up</p>
+      <ul aria-hidden="true"><li style="background:#3fa2f7;animation-delay:0ms"></li><li style="background:#fffaf0;animation-delay:90ms"></li><li style="background:#2fb673;animation-delay:180ms"></li><li style="background:#ff7a3d;animation-delay:270ms"></li><li style="background:#14b8bd;animation-delay:360ms"></li><li style="background:#d766c8;animation-delay:450ms"></li><li style="background:#97c235;animation-delay:540ms"></li><li style="background:#7d62f5;animation-delay:630ms"></li></ul>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

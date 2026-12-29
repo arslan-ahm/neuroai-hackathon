@@ -50,7 +50,7 @@ Each level has one thing to do and one star to win:
 | 🤔 **Guess** | Will Pip still read your number if the same damage is spread out? |
 | 🏋️ **Heal** | Choose what Pip practises. The star needs your number back and the others kept |
 
-The last page shows what you measured, next to what is known about real brains. After that you can play freely, with any strokes and any numbers. Sound is off until you turn it on. Pip then speaks its lines, using only voices on your device.
+The last page shows what you measured, next to what is known about real brains. After that you can play freely, with any strokes and any numbers. Sound effects are off until you press the speaker button.
 
 ## 🧩 How it works
 
@@ -69,9 +69,9 @@ Nobody told the network where to put each digit. The patches formed during train
 - The network, its training and the lesions are plain TypeScript in `src/engine`, with no machine learning library. The browser, the training script and the tests all run the same code.
 - Shape: 784 pixels, 128 early neurons, a 20 x 20 sheet, 10 digits.
 - The "ordinary" network keeps the excitatory rule but drops the first two pressures.
-- The brain is a flat side view of a real human template. Each of its 400 dots is one neuron, in the colour of the digit it responds to most. `scripts/brain.py` places them, and `src/brain/layout.ts` spreads them so each can be seen and hit.
+- The brain is a flat side view of a real human template. Each of its 400 dots is one neuron, in the colour of the digit it responds to most. `scripts/brain.py` places them, and `scripts/flat.ts` spreads them so each can be seen and hit, then saves the drawing.
 - Pip, the storm cloud and the other drawings are SVG, animated with CSS. They stay still if your device asks for less motion.
-- Practice runs in a web worker, so the animation stays smooth.
+- Starting up and practice both run in web workers, so the page never waits for the maths.
 - There is no server, account, API key or tracking.
 
 Reproduce every number:

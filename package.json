@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test tests",
     "data": "bun scripts/download.ts",
-    "brain": "uv run --no-project --with nilearn python scripts/brain.py",
+    "brain": "uv run --no-project --with nilearn python scripts/brain.py && bun scripts/flat.ts",
     "train": "bun scripts/train.ts",
     "experiment": "bun scripts/experiment.ts",
     "e2e": "node tests/e2e.ts"

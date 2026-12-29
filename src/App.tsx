@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowCounterClockwise, Barbell, Lightning, Moon, PencilSimple, SpeakerHigh, SpeakerSlash, Star, Sun } from "@phosphor-icons/react";
-import { FlatBrain, loadFlat } from "./brain/FlatBrain";
+import { FlatBrain } from "./brain/FlatBrain";
 import { DrawPad, inkOf, type Mine } from "./DrawPad";
 import { Pip, type Mood, type Wear } from "./Pip";
 import { PracticeFlight } from "./PracticeFlight";
@@ -9,10 +9,11 @@ import { Neurons, Splash, StarFlight } from "./Scenery";
 import { Science } from "./Science";
 import { PIXELS, argmax } from "./engine/net";
 import { intact, read } from "./engine/lab";
+import { LINES as L } from "./lines";
 import { COLOURS } from "./palette";
 import { play } from "./sound";
 import { SESSION, useLab, type Plan } from "./useLab";
-import { an, list } from "./words";
+import { list } from "./words";
 
 const LEVELS = ["Teach", "Strike", "Guess", "Heal"] as const;
 const TEACH = 0, STRIKE = 1, GUESS = 2, HEAL = 3, END = 4, FREE = 5;
@@ -21,7 +22,6 @@ const SIZES = [["Small", 3], ["Medium", 4.5], ["Large", 6]] as const;
 const MEDIUM = 4.5;
 const WHOLE = intact();
 const NO_STARS = [false, false, false, false];
-const of100 = (v: number) => `${Math.round(v * 100)} out of 100`;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function App() {
@@ -38,7 +38,6 @@ export function App() {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme!);
   const [sound, setSound] = useState(false);
   const [flying, setFlying] = useState<number | null>(null); // a star on its way to its level
-  const landed = useCallback(() => setFlying(null), []);
   const heading = useRef<HTMLHeadingElement>(null);
   const spot = useRef<number | null>(null); // where the winning stroke landed
   const paper = useRef<DOMRect | null>(null);
@@ -54,11 +53,19 @@ export function App() {
   const healed = !!end && end.lost > 0.8 && end.rest > 0.85;
 
   const noise = useCallback((n: Parameters<typeof play>[0]) => { if (sound) play(n); }, [sound]);
-  const award = (l: number) => { if (!stars[l]) { setStars((s) => s.map((v, i) => v || i === l)); setFlying(l); noise("star"); } };
+  const landed = useCallback(() => { setFlying(null); noise("star"); }, [noise]);
+  const award = (l: number) => { if (!stars[l]) { setStars((s) => s.map((v, i) => v || i === l)); setFlying(l); } };
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => { loadFlat().catch(() => {}); }, []); // the brain view reports a failure itself
-  useEffect(() => { if (moved.current) { heading.current?.focus({ preventScroll: true }); scrollTo({ top: 0 }); } }, [level]);
+  // The opening animation in index.html stays until Pip can play.
+  useEffect(() => {
+    const boot = document.getElementById("boot");
+    if (!boot || (!lab && !error)) return;
+    boot.classList.add("done");
+    const timer = setTimeout(() => boot.remove(), 420);
+    return () => clearTimeout(timer);
+  }, [lab, error]);
+  useEffect(() => { if (moved.current) { heading.current?.focus({ preventScroll: true }); scrollTo({ top: 0, behavior: "instant" }); } }, [level]);
   // A pressed button can disappear with the step it belonged to. Keep the keyboard's place.
   useEffect(() => { if (moved.current && document.activeElement === document.body) heading.current?.focus({ preventScroll: true }); }, [level, forgot, running, guess, writing]);
   // Stars, each for something the network really did.
@@ -137,42 +144,41 @@ export function App() {
   const train = (p: Plan, main = true) => <button key={p} className={main ? "primary" : ""} disabled={!lost.length || scattered} onClick={() => state.practise(p)}>{planName(p)}</button>;
   if (!lab) { mood = "thinking"; say = "Waking up"; }
   else if (level === TEACH) {
-    if (meant === null) say = "Hi, I'm Pip! Write me a number.";
-    else { mood = "happy"; say = `That's ${an(meant)}! It lights up these cells. Remember where they are.`; action = <><button onClick={() => write(null)}>Write again</button>{next(STRIKE, () => { state.reset(); setShots(0); })}</>; }
+    if (meant === null) say = L.hello();
+    else { mood = "happy"; say = L.read(meant); action = <><button onClick={() => write(null)}>Write again</button>{next(STRIKE, () => { state.reset(); setShots(0); })}</>; }
   } else if (level === STRIKE) {
     if (forgot) {
       mood = "confused";
-      say = answer !== meant ? `Is that ${an(answer!)}? You made me forget your ${meant}!` : `I can still read yours, but I miss most other ${meant}s now.`;
+      say = answer !== meant ? L.forgot(answer!, meant!) : L.forgotMost(meant!);
       action = next(GUESS, () => setGuess(null));
-    } else if (!dead) { mood = "worried"; say = `Now strike my brain! Can you hit my ${meant} cells and make me forget them?`; }
+    } else if (!dead) { mood = "worried"; say = L.aim(meant!); }
     else {
       mood = "happy";
-      say = answer !== meant && !hinted ? `Yours looks like ${an(answer!)}, but I still read most ${meant}s. Aim for the middle.` : hinted && answer !== meant ? `I still read most ${meant}s! Here's a hint: they are marked now.` : hinted ? `I still see ${an(meant!)}! Here's a hint: my ${meant} cells are marked now.` : struck === meant ? `So close! I still see ${an(meant!)}. Aim for the middle.` : struck >= 0 ? `Missed! Those were my ${struck}s. I still see ${an(meant!)}.` : `Missed! Those cells were quiet. I still see ${an(meant!)}.`;
+      say = hinted ? L.hint(meant!) : answer !== meant ? L.almost(answer!, meant!) : struck === meant ? L.close(meant!) : struck >= 0 ? L.missed(struck, meant!) : L.quiet(meant!);
       if (hinted) action = <button className="primary" onClick={() => shoot(lab.hubs[meant!])}>Strike for me</button>;
     }
   } else if (level === GUESS) {
     if (guess === null || !scattered) {
-      mood = "worried"; say = `What if just as many cells die, but sprinkled all over? Will I still read ${meant}s?`;
+      mood = "worried"; say = L.guess(meant!);
       action = <><button className="primary" onClick={() => answerGuess(true)}>Yes</button><button className="primary" onClick={() => answerGuess(false)}>No</button></>;
     } else {
       mood = holds ? "happy" : "worried";
-      say = `${guess === holds ? "You got it!" : "Surprise!"} I read ${of100(right)}. ${holds ? "Each skill lost a little, so none was wiped out." : "Too many of my cells were hit."}`;
+      say = (holds ? L.spared : L.notSpared)(guess === holds, Math.round(right * 100));
       action = next(HEAL, () => state.toggleScatter());
     }
   } else if (level === HEAL) {
-    if (running) { mood = "thinking"; say = "I'm practising! Dead cells stay dead, so watch the others learn."; action = <div className="progress" role="progressbar" aria-label="Practice" aria-valuenow={Math.round(((history.at(-1)?.images ?? 0) / SESSION) * 100)}><Barbell aria-hidden /><i><b style={{ transform: `scaleX(${(history.at(-1)?.images ?? 0) / SESSION})` }} /></i></div>; }
+    if (running) { mood = "thinking"; say = L.practising(); action = <div className="progress" role="progressbar" aria-label="Practice" aria-valuenow={Math.round(((history.at(-1)?.images ?? 0) / SESSION) * 100)}><Barbell aria-hidden /><i><b style={{ transform: `scaleX(${(history.at(-1)?.images ?? 0) / SESSION})` }} /></i></div>; }
     else if (end) {
       mood = healed ? "happy" : "worried";
-      const mineBack = answer === meant ? `It's ${an(meant!)} again!` : `I know more ${meant}s now, but yours still looks like ${an(answer!)}.`;
-      say = end.rest > 0.85 ? `${mineBack} And I read ${of100(end.rest)} of the others.` : `${mineBack} But I forgot others. I only read ${of100(end.rest)} of them.`;
+      say = answer !== meant ? L.notYours(answer!, meant!) : (end.rest > 0.85 ? L.healed : L.forgotOthers)(meant!, Math.round(end.rest * 100));
       const tried = found?.[other];
       const finish = <button key="finish" className={healed || tried ? "primary" : ""} onClick={() => { noise("win"); enter(END); }}>Finish</button>;
       action = tried ? finish : healed ? <><button onClick={() => state.practise(other)}>Try {plan === "mixed" ? `only ${only}` : "every number"}</button>{finish}</> : <>{finish}<button className="primary" onClick={() => state.practise(other)}>Try {plan === "mixed" ? `only ${only}` : "every number"}</button></>;
-    } else { mood = "worried"; say = "Back to my stroke. Healthy cells must learn the lost job. What should I practise?"; action = <>{train("mixed")}{train("lost")}</>; }
-  } else if (level === END) { mood = "happy"; say = won === 4 ? "We did it! Thank you!" : "Thanks for playing! Pick a level above to win its star."; }
+    } else { mood = "worried"; say = L.choose(); action = <>{train("mixed")}{train("lost")}</>; }
+  } else if (level === END) { mood = "happy"; say = won === 4 ? L.perfect() : L.thanks(); }
   else {
     mood = running ? "thinking" : dead && (lost.length || answer !== meant) ? "confused" : "happy";
-    say = running ? "I'm practising!" : writing ? "Write me another number." : !dead ? "Strike me anywhere, as often as you like!" : `${answer !== null ? `I see ${an(answer)}. ` : ""}${dead} of my cells are gone${lost.length ? `, and I struggle with ${list(lost)}` : ", but I'm fine"}.`;
+    say = running ? L.practising() : writing ? L.another() : !dead ? L.anywhere() : L.damage(answer, dead, lost);
     if (!writing) action = <>
       <div className="sizes" role="group" aria-label="Stroke size">{SIZES.map(([n, r]) => <button key={n} aria-pressed={radius === r} onClick={() => setRadius(r)}>{n}</button>)}</div>
       <button disabled={!dead} onClick={state.reset}><ArrowCounterClockwise aria-hidden />Heal</button>
@@ -207,7 +213,7 @@ export function App() {
         ) : <>
           <section className="side">
             {level === TEACH && !mine ? <h1>What happens when an AI has a stroke?</h1> : <h2 className="sr" ref={heading} tabIndex={-1}>{level < END ? LEVELS[level] : level === END ? "Your results" : "Free play"}</h2>}
-            <Pip mood={mood} text={say} sound={sound} wear={wear} />
+            <Pip mood={mood} text={say} wear={wear} />
             {level === STRIKE && !forgot && !hinted && <div className="shots" role="img" aria-label={`${SHOTS - shots} shots left`}>{Array.from({ length: SHOTS }, (_, i) => <Lightning key={i} weight={i < SHOTS - shots ? "fill" : "regular"} className={i < SHOTS - shots ? "" : "used"} />)}</div>}
           </section>
 
@@ -219,7 +225,7 @@ export function App() {
               {found && (found.spread !== undefined || found.mixed) ? <Results r={found} /> : <p>Play the levels to fill in your results.</p>}
             </> : onPaper || !tuned || !lab ? <DrawPad mine={null} ready={!!lab} onMine={write} onPick={() => write(sample())} /> : <>
               <FlatBrain tuned={tuned} alive={alive} hubs={lab.hubs} gone={gone} strike={strike} focus={level === TEACH ? meant : null} labels={labels} hint={level === TEACH || hinted ? meant : null} storm={level === STRIKE || (level === FREE && !running)} rain={scattered} busy={running} radius={level === FREE ? radius : MEDIUM} onCell={onCell} />
-              {running && <PracticeFlight set={lab.practice} only={plan === "lost" ? lost : null} />}
+              {running && state.practice && <PracticeFlight set={state.practice} only={plan === "lost" ? lost : null} />}
               {mine && (level === FREE ? <button className="mine" onClick={() => setWriting(true)} disabled={running} aria-label="Write another number"><img src={mine.ink} alt="" /><PencilSimple weight="fill" aria-hidden /></button> : <div className="mine"><img src={mine.ink} alt="The number you gave Pip" /></div>)}
             </>}
           </section>
