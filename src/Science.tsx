@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { SHEET, SIDE } from "./engine/net";
 import { intact, scatter, strokeCells } from "./engine/lab";
 import { RecoveryChart } from "./RecoveryChart";
+import { COLOURS } from "./palette";
 import results from "./results.json";
 
 const { damage, rehab } = results;
@@ -26,7 +27,8 @@ export function Science() {
     ref.current!.querySelectorAll(".reveal").forEach((el) => watch.observe(el));
     return () => watch.disconnect();
   }, []);
-  return (
+  return (<div className="ground">
+    <svg className="hills" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden><path d="M0 60 C180 10 330 8 520 46 S880 92 1080 44 S1340 14 1440 40 V91 H0 Z" /></svg>
     <section className="science" id="science" ref={ref}>
       <h2>We tested it properly</h2>
       <article className="reveal versus">
@@ -45,8 +47,8 @@ export function Science() {
       </article>
       <article className="reveal rules">
         <h3>Two brain rules made the areas appear</h3>
-        <p><strong>Neighbours think alike.</strong> Cells next to each other were rewarded for reacting to the same things.</p>
-        <p><strong>Long wires cost more.</strong> Real brains save energy with short connections, so ours had to as well.</p>
+        <p><svg viewBox="0 0 200 84" aria-hidden>{[0, 1, 2].flatMap((r) => [0, 1, 2, 3, 4, 5].map((c) => <circle key={`${r}${c}`} cx={24 + c * 30} cy={14 + r * 28} r="10" style={{ fill: COLOURS[c < 3 ? 7 : 3] }} />))}</svg><strong>Neighbours think alike.</strong> Cells next to each other were rewarded for reacting to the same things.</p>
+        <p><svg viewBox="0 0 200 84" aria-hidden><path className="w-short" d="M20 60 Q36 40 52 60" /><path className="w-long" d="M20 60 Q100 -40 180 60" /><circle cx="20" cy="62" r="13" /><circle cx="54" cy="62" r="13" /><circle cx="180" cy="62" r="13" /></svg><strong>Long wires cost more.</strong> Real brains save energy with short connections, so ours had to as well.</p>
         <p>After 60,000 handwritten numbers, one area per number had formed. Your own visual brain also has areas that prefer certain things, such as faces, places or words.</p>
       </article>
       <article className="reveal limits">
@@ -57,5 +59,5 @@ export function Science() {
         <p>Handwriting: MNIST by Yann LeCun, Corinna Cortes and Christopher Burges. Brain surface: fsaverage by FreeSurfer, through Nilearn. Everything runs in your browser, and your drawings never leave it.</p>
       </footer>
     </section>
-  );
+  </div>);
 }
